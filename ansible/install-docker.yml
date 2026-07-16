@@ -1,0 +1,24 @@
+---
+- name: Configure web server
+  hosts: webservers
+  become: yes
+
+  tasks:
+
+    - name: Install Docker
+      yum:
+        name: docker
+        state: present
+
+    - name: Start Docker
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Run Flask container
+      docker_container:
+        name: flask
+        image: my-flask-app
+        ports:
+          - "80:5000"
