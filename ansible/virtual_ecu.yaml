@@ -46,10 +46,7 @@
     # 2. Install Python dependencies
     # --------------------------------------------------
 
-    - name: Install Paramiko
-      ansible.builtin.pip:
-        name: paramiko
-        executable: pip3
+
 
     # --------------------------------------------------
     # 3. Create project directories
@@ -82,11 +79,10 @@
     # 5. Download prebuilt Yocto image
     # --------------------------------------------------
 
-    - name: Download Virtual ECU image
-      ansible.builtin.get_url:
-        url: "{{ image_url }}"
-        dest: "{{ image_zip }}"
-        mode: "0644"
+    - name: Download Virtual ECU image using wget
+      ansible.builtin.command:
+        cmd: "wget --no-check-certificate -O {{ image_zip }} {{ image_url }}"
+        creates: "{{ image_zip }}"
 
     # --------------------------------------------------
     # 6. Extract Yocto image
@@ -104,9 +100,9 @@
 
     - name: Find Yocto kernel
       ansible.builtin.find:
-        paths: "{{ image_dir }}"
+        paths: "{{ image_dir }}/virtual_ecu_image"
         patterns:
-          - "*.bin"
+          - "Image"
         recurse: true
       register: kernel_files
 
@@ -116,7 +112,7 @@
 
     - name: Find Yocto root filesystem
       ansible.builtin.find:
-        paths: "{{ image_dir }}"
+        paths: "{{ image_dir }}/virtual_ecu_image"
         patterns:
           - "*.ext4"
         recurse: true
@@ -147,8 +143,8 @@
 
     - name: Stop existing QEMU
       ansible.builtin.shell: |
-        pkill -f qemu-system-aarch64 || true
-        pkill -f "runqemu qemuarm64" || true
+        pkill -9 -f "qemu-system-aarch64" || true
+      failed_when: false
       changed_when: false
 
     # --------------------------------------------------
@@ -157,12 +153,18 @@
 
     - name: Start Virtual ECU
       ansible.builtin.shell: |
-        nohup runqemu qemuarm64 \
-          "{{ kernel_path }}" \
-          "{{ rootfs_path }}" \
-          slirp \
-          nographic \
-          > "{{ qemu_log }}" 2>&1 &
+        nohup qemu-system-aarch64 \
+          -cpu cortex-a57 \
+          -machine virt \
+          -m 1024 \
+          -smp 2 \
+          -kernel "{{ kernel_path }}" \
+          -drive file="{{ rootfs_path }}",if=none,format=raw,id=hd0 \
+          -device virtio-blk-device,drive=hd0 \
+          -append "root=/dev/vda rw console=ttyAMA0,115200 ip=dhcp" \
+          -net nic,model=virtio \
+          -net user,hostfwd=tcp::{{ ssh_port }}-:22 \
+          -nographic > "{{ qemu_log }}" 2>&1 &
       args:
         executable: /bin/bash
 
@@ -181,13 +183,13 @@
     # --------------------------------------------------
     # 13. Verify SSH
     # --------------------------------------------------
-
     - name: Verify Virtual ECU SSH connection
       ansible.builtin.shell: |
         ssh \
+          -o BatchMode=yes \
           -o StrictHostKeyChecking=no \
           -o UserKnownHostsFile=/dev/null \
-          -o ConnectTimeout=5 \
+          -o ConnectTimeout=10 \
           -p {{ ssh_port }} \
           {{ ssh_user }}@{{ ssh_host }} \
           "echo QEMU_READY"
