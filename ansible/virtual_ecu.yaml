@@ -23,15 +23,15 @@
 
   tasks:
 
-    # --------------------------------------------------
+# --------------------------------------------------
     # 1. Install host dependencies (Amazon Linux 2023)
     # --------------------------------------------------
 
     - name: Install required system packages
       ansible.builtin.dnf:
         name:
-          - qemu-system-aarch64
           - qemu-img
+          - qemu-user-static
           - python3
           - python3-pip
           - unzip
@@ -40,6 +40,19 @@
           - wget
         state: present
         update_cache: true
+
+    - name: Check if qemu-system-aarch64 binary exists
+      ansible.builtin.command: which qemu-system-aarch64
+      register: qemu_check
+      failed_when: false
+      changed_when: false
+
+    - name: Install qemu-system-aarch64 via static build if missing
+      ansible.builtin.get_url:
+        url: "https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-aarch64-static"
+        dest: "/usr/bin/qemu-aarch64-static"
+        mode: "0755"
+      when: qemu_check.rc != 0
 
     # --------------------------------------------------
     # 2. Create project directories
