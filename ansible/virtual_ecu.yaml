@@ -1,7 +1,6 @@
 ---
 - name: Setup and test Virtual ECU locally
-  hosts: localhost
-  connection: local
+  hosts: virtual_ecu
   become: true
   gather_facts: true
 
@@ -176,7 +175,7 @@
       ansible.builtin.wait_for:
         host: "{{ ssh_host }}"
         port: "{{ ssh_port }}"
-        delay: 5
+        delay: 10
         timeout: 120
         state: started
 
