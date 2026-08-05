@@ -23,36 +23,23 @@
 
   tasks:
 
-# --------------------------------------------------
-    # 1. Install host dependencies (Amazon Linux 2023)
+    # --------------------------------------------------
+    # 1. Install host dependencies (Ubuntu)
     # --------------------------------------------------
 
     - name: Install required system packages
-      ansible.builtin.dnf:
+      ansible.builtin.apt:
         name:
-          - qemu-img
-          - qemu-user-static
+          - qemu-system-arm
+          - qemu-utils
           - python3
           - python3-pip
           - unzip
           - git
-          - openssh-clients
+          - openssh-client
           - wget
         state: present
         update_cache: true
-
-    - name: Check if qemu-system-aarch64 binary exists
-      ansible.builtin.command: which qemu-system-aarch64
-      register: qemu_check
-      failed_when: false
-      changed_when: false
-
-    - name: Install qemu-system-aarch64 via static build if missing
-      ansible.builtin.get_url:
-        url: "https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-aarch64-static"
-        dest: "/usr/bin/qemu-aarch64-static"
-        mode: "0755"
-      when: qemu_check.rc != 0
 
     # --------------------------------------------------
     # 2. Create project directories
@@ -225,17 +212,10 @@
     # 14. Install Python requirements
     # --------------------------------------------------
 
-    - name: Install test requirements
-      ansible.builtin.pip:
-        requirements: "{{ repo_dir }}/tests/requirements.txt"
-        executable: pip3
-        extra_args: --break-system-packages
-      when: >
-        lookup(
-          'ansible.builtin.fileglob',
-          repo_dir + '/tests/requirements.txt',
-          wantlist=True
-        ) | length > 0
+    - name: Install Paramiko via system apt
+      ansible.builtin.apt:
+        name: python3-paramiko
+        state: present
 
     # --------------------------------------------------
     # 15. Run Python tests
