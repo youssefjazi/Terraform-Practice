@@ -1,5 +1,4 @@
----
-- name: Setup and test Virtual ECU locally
+- name: Setup and test Virtual ECU
   hosts: virtual_ecu
   become: true
   gather_facts: true
@@ -25,30 +24,25 @@
   tasks:
 
     # --------------------------------------------------
-    # 1. Install host dependencies
+    # 1. Install host dependencies (Amazon Linux 2023)
     # --------------------------------------------------
 
     - name: Install required system packages
-      ansible.builtin.apt:
+      ansible.builtin.dnf:
         name:
-          - qemu-system-arm
-          - qemu-utils
+          - qemu-system-aarch64
+          - qemu-img
           - python3
           - python3-pip
           - unzip
           - git
-          - openssh-client
+          - openssh-clients
+          - wget
         state: present
         update_cache: true
 
     # --------------------------------------------------
-    # 2. Install Python dependencies
-    # --------------------------------------------------
-
-
-
-    # --------------------------------------------------
-    # 3. Create project directories
+    # 2. Create project directories
     # --------------------------------------------------
 
     - name: Create project directory
@@ -64,7 +58,7 @@
         mode: "0755"
 
     # --------------------------------------------------
-    # 4. Clone Embedded-Linux-Yocto repository
+    # 3. Clone Embedded-Linux-Yocto repository
     # --------------------------------------------------
 
     - name: Clone Embedded-Linux-Yocto repository
@@ -75,7 +69,7 @@
         update: true
 
     # --------------------------------------------------
-    # 5. Download prebuilt Yocto image
+    # 4. Download prebuilt Yocto image
     # --------------------------------------------------
 
     - name: Download Virtual ECU image using wget
@@ -84,7 +78,7 @@
         creates: "{{ image_zip }}"
 
     # --------------------------------------------------
-    # 6. Extract Yocto image
+    # 5. Extract Yocto image
     # --------------------------------------------------
 
     - name: Extract Yocto image
@@ -94,7 +88,7 @@
         remote_src: true
 
     # --------------------------------------------------
-    # 7. Find kernel
+    # 6. Find kernel
     # --------------------------------------------------
 
     - name: Find Yocto kernel
@@ -106,7 +100,7 @@
       register: kernel_files
 
     # --------------------------------------------------
-    # 8. Find root filesystem
+    # 7. Find root filesystem
     # --------------------------------------------------
 
     - name: Find Yocto root filesystem
@@ -118,7 +112,7 @@
       register: rootfs_files
 
     # --------------------------------------------------
-    # 9. Validate image
+    # 8. Validate image
     # --------------------------------------------------
 
     - name: Verify Yocto image
@@ -137,7 +131,7 @@
         rootfs_path: "{{ rootfs_files.files[0].path }}"
 
     # --------------------------------------------------
-    # 10. Stop existing QEMU instances
+    # 9. Stop existing QEMU instances
     # --------------------------------------------------
 
     - name: Stop existing QEMU
@@ -147,7 +141,7 @@
       changed_when: false
 
     # --------------------------------------------------
-    # 11. Start Virtual ECU
+    # 10. Start Virtual ECU
     # --------------------------------------------------
 
     - name: Start Virtual ECU
@@ -168,7 +162,7 @@
         executable: /bin/bash
 
     # --------------------------------------------------
-    # 12. Wait for Virtual ECU SSH
+    # 11. Wait for Virtual ECU SSH
     # --------------------------------------------------
 
     - name: Wait for Virtual ECU SSH
@@ -180,8 +174,9 @@
         state: started
 
     # --------------------------------------------------
-    # 13. Verify SSH
+    # 12. Verify SSH
     # --------------------------------------------------
+
     - name: Verify Virtual ECU SSH connection
       ansible.builtin.shell: |
         ssh \
@@ -199,7 +194,7 @@
       changed_when: false
 
     # --------------------------------------------------
-    # 14. Verify Python test
+    # 13. Verify Python test
     # --------------------------------------------------
 
     - name: Check temperature test
@@ -214,13 +209,14 @@
         fail_msg: "Temperature test not found."
 
     # --------------------------------------------------
-    # 15. Install Python requirements
+    # 14. Install Python requirements
     # --------------------------------------------------
 
     - name: Install test requirements
       ansible.builtin.pip:
         requirements: "{{ repo_dir }}/tests/requirements.txt"
         executable: pip3
+        extra_args: --break-system-packages
       when: >
         lookup(
           'ansible.builtin.fileglob',
@@ -229,7 +225,7 @@
         ) | length > 0
 
     # --------------------------------------------------
-    # 16. Run Python tests
+    # 15. Run Python tests
     # --------------------------------------------------
 
     - name: Run Virtual ECU temperature tests
@@ -239,7 +235,7 @@
       changed_when: false
 
     # --------------------------------------------------
-    # 17. Show test output
+    # 16. Show test output
     # --------------------------------------------------
 
     - name: Display test output
@@ -247,7 +243,7 @@
         msg: "{{ test_result.stdout }}"
 
     # --------------------------------------------------
-    # 18. Fail if tests failed
+    # 17. Fail if tests failed
     # --------------------------------------------------
 
     - name: Fail if tests failed
@@ -263,7 +259,7 @@
       when: test_result.rc != 0
 
     # --------------------------------------------------
-    # 19. Success
+    # 18. Success
     # --------------------------------------------------
 
     - name: Display success message
